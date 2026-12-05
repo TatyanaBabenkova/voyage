@@ -90,8 +90,44 @@
  function frame(p,revealed=false,miss=false){return `<div class="photo-frame ${portrait(p.id)?'is-portrait':''}"><div class="photo-mat"><button type="button" class="photo-viewport" data-action="photo" data-id="${p.id}" data-photo="${p.id}" aria-label="Увеличить фотографию${revealed?': '+esc(p.name):''}"><img draggable="false" decoding="async" fetchpriority="high" src="${src(p.id)}" alt="${revealed?esc(p.name):'Достопримечательность, которую нужно угадать'}"><span class="photo-open-icon">${icon('zoom')}</span></button></div>${revealed?'<span class="photo-stamp">'+icon('check')+(miss?' Открыли!':' Узнали!')+'</span>':''}</div>`;}
  function question(){prepare();const g=game(),p=current();return `<main class="game-screen">${status()}<section class="play-layout">${frame(p)}<div class="answer-panel"><div class="eyebrow">Узнаёте этот силуэт?</div><h1>Что на фотографии?</h1><p class="question-hint">Выберите один из трёх вариантов</p><div class="choices">${g.choices.map((id,i)=>button('answer',`<span class="choice-key">${g.wrong.includes(id)?'×':i+1}</span><span>${esc(byId[id].answerLabel||byId[id].name)}</span>`,'choice '+(g.wrong.includes(id)?'wrong':''),`data-id="${id}" ${g.wrong.includes(id)?'disabled':''}`)).join('')}</div><div class="feedback ${g.wrong.length?'error':''}" role="status">${g.wrong.length?'Пока не угадали. Попробуйте ещё!':''}</div></div></section>${progress()}</main>`;}
  function reveal(){const g=game(),p=current(),miss=(g.practice)&&g.results.at(-1)?.firstCorrect===false;return `<main class="game-screen reveal ${miss?'tour-miss':''}">${status()}<section class="play-layout">${frame(p,true,miss)}<div class="answer-panel reveal-copy"><div class="success-label"><span class="success-check">${icon('check')}</span><div><b>${miss?'Новое открытие!':'Верно!'}</b><span>${miss?'Запомним это место':'Ещё одно место в вашем альбоме'}</span></div></div><h1>${esc(p.name)}</h1><div class="location">${icon('pin')}${esc(p.location)}</div><p class="description">${esc(p.description)}</p><span class="saved-label">${icon('album')} Добавлено в альбом открытий</span>${button('next',(g.index===(g.practice?g.route.length-1:9)?'Завершить этап':'Следующее место')+icon('arrow'),'btn primary next')}</div></section>${progress()}</main>`;}
- function summary(){const g=game();if(g.practice)return practiceSummary();const lost=g.phase==='gameover',finished=g.phase==='finished',results=lost?g.results:g.lastResults||[],score=results.filter(r=>r.firstCorrect).length;
-  return `<main class="summary journey-summary"><section><div class="eyebrow">${lost?'Попробуем другой набор?':finished?'Первые 50 мест позади':'Этап пройден'}</div><h1>${lost?'Новые места — новая попытка':finished?'А дальше — целый мир.':'Едем дальше?'}</h1><p>${lost?`На фотографии — ${esc(current().name)}. Попытки закончились. Начните этот уровень с другими фотографиями той же сложности.`:finished?'Пять уровней пройдены. Продолжайте путешествие без финиша.':g.free?'Следующие десять мест уже ждут. Попытки восстановлены.':`Дальше — «${names[g.level]}». Места станут менее узнаваемыми. У вас снова пять попыток.`}</p><div class="summary-stats"><div><b>${score} / ${results.length||10}</b><span>с первой попытки${lost?' в этой попытке':' на этапе'}</span></div><div><b>${g.free?g.total:g.level*10}</b><span>мест пройдено</span></div></div><div class="summary-actions">${button(lost?'retry':finished?'endless':'continue',(lost?'Другие фотографии':'Ещё 10 мест')+icon('arrow'),'btn primary')}${mistakes(g).length?button('practice',`Повторить ошибки · ${mistakes(g).length}`,'btn secondary'):''}${button('home','На главную','summary-home')}</div>${nextRoutes()}</section></main>`;
+ function summary(){
+  const g=game();
+  if(g.practice)return practiceSummary();
+  const lost=g.phase==='gameover';
+  const results=lost?g.results:g.lastResults;
+  const score=results.filter(result=>result.firstCorrect).length;
+  const errors=mistakes(g).length;
+  let title, description, action, label;
+  if(lost){
+   title='Попытки закончились';
+   description=`На фотографии — ${esc(current().name)}. При повторе вас ждут десять других мест.`;
+   action='retry';
+   label=g.free?'Повторить этап':`Повторить уровень ${g.level+1}`;
+  }else if(g.free){
+   title='Ещё 10 мест пройдено';
+   description='Продолжайте свободное путешествие. На следующие десять мест у вас пять попыток.';
+   action='continue';
+   label='Перейти к следующим 10 местам';
+  }else if(g.phase==='finished'){
+   title='Уровень 5 пройден';
+   description='Вы прошли все пять уровней. Дальше можно играть по десять мест в свободном путешествии.';
+   action='endless';
+   label='Начать свободное путешествие';
+  }else{
+   title=`Уровень ${g.level} пройден`;
+   description=`Дальше — «${names[g.level]}». Вас ждут десять новых мест и пять попыток.`;
+   action='continue';
+   label=`Перейти на уровень ${g.level+1}`;
+  }
+  return `<main class="summary level-result"><section class="result-body">
+   <div class="result-heading"><div class="result-mode">${modeName()}</div><h1>${title}</h1><p>${description}</p></div>
+   <div class="result-controls">
+    <div class="summary-stats"><div><b>${score} / ${results.length}</b><span>с первой попытки</span></div><div><b>${count(g)}</b><span>мест пройдено</span></div></div>
+    ${button(action,label+icon('arrow'),'btn primary result-next')}
+    ${errors?button('practice',`Повторить ошибки · ${errors}`,'btn secondary result-practice'):''}
+   </div>
+   ${nextRoutes()}
+  </section></main>`;
  }
  const pageSize=()=>innerWidth<600?4:innerHeight<550?4:8;
  function album(){
@@ -101,7 +137,11 @@
  }
  function bestLabel(key){const scores=Array.from({length:5},(_,i)=>store.best[key+':'+i]);return scores.some(n=>n!==undefined)?' · Лучшие уровни: '+scores.map(n=>n===undefined?'—':n+'/10').join(' · '):'';}
  function mistakes(g){return [...new Set((g.phase==='gameover'?g.results:g.lastResults||[]).filter(r=>!r.firstCorrect).map(r=>r.id))];}
- function nextRoutes(){const other=store.mode==='russia'?'world':'russia';return `<div class="next-routes"><span>Попробуйте другой раздел</span>${button('switch-mode',(other==='world'?'Открыть мир':'Открыть Россию')+' '+icon('arrow'),'btn secondary',`data-mode="${other}"`)}</div>`;}
+ function nextRoutes(){
+  const other=store.mode==='russia'?'world':'russia';
+  const name=other==='world'?'Мир':'Россия';
+  return `<div class="result-links">${button('switch-mode',`В раздел «${name}»`,'result-link',`data-mode="${other}"`)}${button('home','На главную','result-link')}</div>`;
+ }
  function practiceSummary(){const g=practice,score=g.results.filter(r=>r.firstCorrect).length;return `<main class="summary practice-summary"><div class="eyebrow">Повторение завершено</div><h1>Теперь знакомее.</h1><p>Узнали ${score} из ${g.route.length} мест. Результат основной игры и её попытки не изменились.</p><div class="summary-actions">${button('practice-back','К итогам маршрута '+icon('arrow'),'btn primary')}${g.results.some(r=>!r.firstCorrect)?button('practice-again','Повторить оставшиеся ошибки','btn secondary'):''}</div></main>`;}
  function beginPractice(ids){practice={practice:true,route:shuffle(ids),index:0,level:0,lives:5,phase:'question',choices:[],wrong:[],results:[],history:[]};view='game';}
  function rememberBest(g){if(g.practice)return;const key=store.mode+':'+g.level;store.best[key]=Math.max(store.best[key]||0,g.results.filter(r=>r.firstCorrect).length);}
@@ -119,7 +159,14 @@
   if(a==='practice-back'){if(dialog.open)dialog.close();practice=null;view='game';render(true);return;}
   if(a==='collection'){albumCollection=b.dataset.collection;albumPage=0;render();return;}
   if(a==='collect'){practice=null;store.mode=albumCollection;if(!game())newGame();view='game';render(true);return;}
-  if(a==='switch-mode'){practice=null;store.mode=b.dataset.mode==='world'?'world':'russia';view='home';render(true);return;}
+  if(a==='switch-mode'){
+   practice=null;
+   store.mode=b.dataset.mode==='world'?'world':'russia';
+   if(!game())newGame();
+   view='game';
+   render(true);
+   return;
+  }
   if(a==='reset'){modal(`<h2 id="dialog-title">Сбросить достижения?</h2><p>Альбом, результаты и незавершённые игры будут удалены только на этом устройстве. Начать новую партию можно и без удаления альбома.</p><div class="dialog-actions">${button('close','Оставить','btn secondary')}${button('confirm-reset','Удалить мои достижения','btn primary')}</div>`);return;}
   if(a==='confirm-reset'){store=empty();practice=null;view='home';albumPage=0;dialog.close();render(true);return;}
   if(a==='answer')return answer(Number(b.dataset.id));
